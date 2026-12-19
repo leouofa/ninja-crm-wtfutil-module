@@ -1,6 +1,7 @@
 package ninjacrm
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -81,5 +82,48 @@ func TestSummarizeLeads(t *testing.T) {
 	}
 	if summaries[2].Category != "Uncategorized" || summaries[2].Stages[0].Stage != "Unstaged" {
 		t.Fatalf("unexpected fallback summary: %+v", summaries[2])
+	}
+}
+
+func TestFetchCategoriesSuccess(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/categories" {
+			t.Fatalf("expected path /api/v1/categories, got %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"id": 1, "name": "Coaching"},
+			{"id": 2, "name": "Enterprise"}
+		]`))
+	}))
+	defer srv.Close()
+
+	names, err := FetchCategories(srv.URL)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(names) != 2 || names[1] != "Coaching" || names[2] != "Enterprise" {
+		t.Fatalf("unexpected category names: %+v", names)
+	}
+}
+
+func BenchmarkSummarizeLeads(b *testing.B) {
+	statuses := []string{"backlog", "in_progress", "proposal", "won", "lost"}
+	leads := make([]Lead, 1000)
+	for i := range leads {
+		leads[i] = Lead{
+			ID:         i + 1,
+			CategoryID: (i % 8) + 1,
+			Status:     statuses[i%len(statuses)],
+		}
+	}
+	categoryNames := make(map[int]string, 8)
+	for i := 1; i <= 8; i++ {
+		categoryNames[i] = fmt.Sprintf("Segment %d", i)
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = SummarizeLeads(leads, categoryNames)
 	}
 }

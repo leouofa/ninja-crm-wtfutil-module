@@ -14,6 +14,8 @@ const (
 	DefaultCategoriesEndpoint = "/api/v1/categories"
 )
 
+var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 // Category represents a category item returned by the NinjaCRM REST API.
 type Category struct {
 	ID   int    `json:"id"`
@@ -55,9 +57,8 @@ func FetchLeads(baseURL, endpoint string) ([]Lead, error) {
 	}
 
 	url := strings.TrimRight(baseURL, "/") + endpoint
-	client := &http.Client{Timeout: 10 * time.Second}
 
-	resp, err := client.Get(url)
+	resp, err := defaultHTTPClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to request %s: %w", url, err)
 	}
@@ -83,9 +84,8 @@ func FetchCategories(baseURL string) (map[int]string, error) {
 	}
 
 	url := strings.TrimRight(baseURL, "/") + DefaultCategoriesEndpoint
-	client := &http.Client{Timeout: 10 * time.Second}
 
-	resp, err := client.Get(url)
+	resp, err := defaultHTTPClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to request %s: %w", url, err)
 	}
